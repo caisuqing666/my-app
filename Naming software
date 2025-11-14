@@ -1,0 +1,245 @@
+import React, { useState } from 'react';
+import { Sparkles, RefreshCw, Copy, Check } from 'lucide-react';
+
+export default function ChineseNameGenerator() {
+  const [formData, setFormData] = useState({
+    englishName: '',
+    gender: 'male',
+    meaning: 'positive',
+    style: 'modern'
+  });
+  const [generatedNames, setGeneratedNames] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState(null);
+
+  const meanings = {
+    positive: '积极向上',
+    wisdom: '智慧聪明',
+    strength: '力量勇敢',
+    gentle: '温柔优雅',
+    nature: '自然和谐',
+    success: '成功富贵'
+  };
+
+  const styles = {
+    modern: '现代时尚',
+    traditional: '传统经典',
+    poetic: '诗意文雅',
+    simple: '简洁大方'
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: `请为一个叫"${formData.englishName}"的${formData.gender === 'male' ? '男性' : '女性'}外国人推荐3个中文名字。
+要求：
+- 性别：${formData.gender === 'male' ? '男性' : '女性'}
+- 寓意偏好：${meanings[formData.meaning]}
+- 风格偏好：${styles[formData.style]}
+- 尽量音译接近英文名发音，同时兼顾寓意
+- 使用常见汉字，避免生僻字
+
+请以JSON格式返回，不要包含任何其他文字或markdown标记：
+[
+  {
+    "chinese": "中文名",
+    "pinyin": "拼音",
+    "meaning": "详细寓意解释",
+    "reason": "为什么适合这个人"
+  }
+]`
+          }]
+        })
+      });
+
+      const data = await response.json();
+      const text = data.content.map(item => item.type === 'text' ? item.text : '').join('');
+      const cleanText = text.replace(/```json|```/g, '').trim();
+      const names = JSON.parse(cleanText);
+      setGeneratedNames(names);
+    } catch (error) {
+      console.error('生成名字失败:', error);
+      setGeneratedNames([{
+        chinese: '李明',
+        pinyin: 'Lǐ Míng',
+        meaning: '李是常见姓氏，明意为光明、聪明',
+        reason: '简洁易记，寓意积极向上'
+      }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const copyToClipboard = (text, index) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-red-50 via-yellow-50 to-orange-50">
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        {/* 头部 */}
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-red-500 to-orange-500 rounded-full mb-4 shadow-lg">
+            <Sparkles className="w-10 h-10 text-white" />
+          </div>
+          <h1 className="text-4xl font-bold text-gray-800 mb-3">中文名字生成器</h1>
+          <p className="text-xl text-gray-600">为您找到完美的中文名字</p>
+          <p className="text-sm text-gray-500 mt-2">Chinese Name Generator for Foreigners</p>
+        </div>
+
+        {/* 表单 */}
+        <div className="bg-white rounded-2xl shadow-xl p-8 mb-8">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                英文名字 / Your Name
+              </label>
+              <input
+                type="text"
+                value={formData.englishName}
+                onChange={(e) => setFormData({...formData, englishName: e.target.value})}
+                placeholder="例如: David, Sarah, Michael..."
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:outline-none transition-colors"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  性别 / Gender
+                </label>
+                <select
+                  value={formData.gender}
+                  onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:outline-none transition-colors"
+                >
+                  <option value="male">男性 Male</option>
+                  <option value="female">女性 Female</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  寓意 / Meaning
+                </label>
+                <select
+                  value={formData.meaning}
+                  onChange={(e) => setFormData({...formData, meaning: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:outline-none transition-colors"
+                >
+                  {Object.entries(meanings).map(([key, value]) => (
+                    <option key={key} value={key}>{value}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  风格 / Style
+                </label>
+                <select
+                  value={formData.style}
+                  onChange={(e) => setFormData({...formData, style: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:outline-none transition-colors"
+                >
+                  {Object.entries(styles).map(([key, value]) => (
+                    <option key={key} value={key}>{value}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-gradient-to-r from-red-500 to-orange-500 text-white py-4 rounded-lg font-semibold text-lg hover:from-red-600 hover:to-orange-600 transition-all transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed shadow-lg flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="w-5 h-5 animate-spin" />
+                  生成中...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  生成中文名字
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* 结果展示 */}
+        {generatedNames.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">为您推荐的名字：</h2>
+            {generatedNames.map((name, index) => (
+              <div
+                key={index}
+                className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-red-500"
+              >
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="text-3xl font-bold text-gray-800 mb-1">{name.chinese}</h3>
+                    <p className="text-lg text-gray-600">{name.pinyin}</p>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard(name.chinese, index)}
+                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                    title="复制名字"
+                  >
+                    {copiedIndex === index ? (
+                      <Check className="w-5 h-5 text-green-500" />
+                    ) : (
+                      <Copy className="w-5 h-5 text-gray-500" />
+                    )}
+                  </button>
+                </div>
+                
+                <div className="space-y-3">
+                  <div>
+                    <span className="font-semibold text-gray-700">寓意：</span>
+                    <p className="text-gray-600 mt-1">{name.meaning}</p>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-gray-700">推荐理由：</span>
+                    <p className="text-gray-600 mt-1">{name.reason}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 说明 */}
+        {generatedNames.length === 0 && (
+          <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+            <h3 className="text-xl font-semibold text-gray-800 mb-4">如何使用 / How to Use</h3>
+            <div className="text-left max-w-2xl mx-auto space-y-3 text-gray-600">
+              <p>1. 输入您的英文名字</p>
+              <p>2. 选择性别、期望的寓意和风格</p>
+              <p>3. 点击生成按钮，获得3个精心挑选的中文名字</p>
+              <p>4. 每个名字都包含拼音、寓意解释和推荐理由</p>
+              <p className="pt-4 text-sm text-gray-500">💡 提示：中文名字通常由姓氏和名字组成，姓氏在前，名字在后</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
